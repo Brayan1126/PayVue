@@ -13,3 +13,6 @@ backend/coverage.out
 frontend/node_modules/
 frontend/build/
 frontend/coverage/
+
+# Archivos temporales de Office
+~$*
