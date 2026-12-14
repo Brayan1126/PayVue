@@ -1,66 +1,30 @@
 # PayVue Backend - Makefile
 
-# Variables
-BINARY_DIR=bin
-READER_BINARY=$(BINARY_DIR)/reader
-WRITER_BINARY=$(BINARY_DIR)/writer
-
-# Go build flags
-BUILD_FLAGS=
+BINARY := bin/server
 ifeq ($(OS),Windows_NT)
-	READER_BINARY := $(BINARY_DIR)/reader.exe
-	WRITER_BINARY := $(BINARY_DIR)/writer.exe
+	BINARY := bin/server.exe
 endif
 
-# Default target
-.PHONY: all
-all: reader writer
+.PHONY: run build test cover vet clean help
 
-# Build reader
-.PHONY: reader
-reader:
-	@echo "Building reader..."
-	@CGO_ENABLED=1 go build -o $(READER_BINARY) ./cmd/reader
+run:            ## Ejecuta la API en el puerto 8080
+	go run ./cmd/server
 
-# Build writer
-.PHONY: writer
-writer:
-	@echo "Building writer..."
-	@CGO_ENABLED=1 go build -o $(WRITER_BINARY) ./cmd/writer
+build:          ## Compila el binario en bin/
+	go build -o $(BINARY) ./cmd/server
 
-# Run reader
-.PHONY: run-reader
-run-reader:
-	@echo "Starting reader on port 8080..."
-	@CGO_ENABLED=1 go run ./cmd/reader/main.go
+test:           ## Ejecuta todas las pruebas automatizadas
+	go test -count=1 ./...
 
-# Run writer
-.PHONY: run-writer
-run-writer:
-	@echo "Starting writer on port 8081..."
-	@CGO_ENABLED=1 PORT=8081 go run ./cmd/writer/main.go
+cover:          ## Pruebas con reporte de cobertura (coverage.out)
+	go test -count=1 -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
 
-# Clean binaries
-.PHONY: clean
+vet:            ## Análisis estático
+	go vet ./...
+
 clean:
-	@echo "Cleaning..."
-	@rm -rf $(BINARY_DIR)
+	rm -rf bin coverage.out
 
-# Install dependencies
-.PHONY: deps
-deps:
-	@echo "Installing dependencies..."
-	@go mod download
-	@go mod tidy
-
-# Help
-.PHONY: help
 help:
-	@echo "Available targets:"
-	@echo "  make reader      - Build reader binary"
-	@echo "  make writer      - Build writer binary"
-	@echo "  make all         - Build both binaries"
-	@echo "  make run-reader  - Run reader service"
-	@echo "  make run-writer  - Run writer service"
-	@echo "  make clean       - Remove binaries"
-	@echo "  make deps        - Install dependencies"
+	@echo "make run | build | test | cover | vet | clean"

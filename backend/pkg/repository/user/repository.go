@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/payvue/payvue-backend/pkg/domain/user"
 )
@@ -83,4 +84,18 @@ func (r *repository) GetUserByID(ctx context.Context, id int) (*user.User, error
 	}
 
 	return &u, nil
+}
+
+func (r *repository) UpdatePassword(ctx context.Context, id int, passwordHash string, updatedAt time.Time) error {
+	result, err := r.db.ExecContext(ctx,
+		`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
+		passwordHash, updatedAt, id,
+	)
+	if err != nil {
+		return user.ErrDatabaseError
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return user.ErrUserNotFound
+	}
+	return nil
 }

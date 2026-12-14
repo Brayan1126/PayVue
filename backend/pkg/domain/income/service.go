@@ -2,119 +2,95 @@ package income
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/payvue/payvue-backend/pkg/domain/common"
 )
 
-var (
-	ErrIncomeNotFound    = errors.New("income not found")
-	ErrInvalidIncomeData = errors.New("invalid income data")
-	ErrDatabaseError     = errors.New("database error")
-)
-
+// Service define los casos de uso de ingresos. Todas las operaciones
+// reciben el userID autenticado y solo actúan sobre sus propios registros.
 type Service interface {
 	CreateIncome(ctx context.Context, request CreateIncomeRequest) (*Income, error)
-	GetAllIncomes(ctx context.Context) ([]Income, error)
 	GetIncomesByUserID(ctx context.Context, userID int) ([]Income, error)
-	GetIncomeByID(ctx context.Context, id int) (*Income, error)
-	UpdateIncome(ctx context.Context, id int, request UpdateIncomeRequest) (*Income, error)
-	DeleteIncome(ctx context.Context, id int) error
+	GetIncome(ctx context.Context, userID, id int) (*Income, error)
+	UpdateIncome(ctx context.Context, userID, id int, request UpdateIncomeRequest) (*Income, error)
+	DeleteIncome(ctx context.Context, userID, id int) error
 }
 
 type service struct {
-	*Container
+	repo Repository
+	now  func() time.Time
 }
 
-func New(container *Container) Service {
-	return &service{
-		Container: container,
-	}
+// New crea el servicio de ingresos con su repositorio (inyección de dependencias).
+func New(repo Repository) Service {
+	return &service{repo: repo, now: time.Now}
 }
 
 func (s *service) CreateIncome(ctx context.Context, request CreateIncomeRequest) (*Income, error) {
-	date, err := time.Parse("2006-01-02", request.Date)
+	date, err := common.ParseDate(request.Date)
 	if err != nil {
 		return nil, ErrInvalidIncomeData
 	}
 
+	now := s.now()
 	income := &Income{
 		UserID:    request.UserID,
 		Amount:    request.Amount,
 		Source:    request.Source,
 		Date:      date,
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
-
-	createdIncome, err := s.Repository.CreateIncome(ctx, income)
-	if err != nil {
+	if err := income.Validate(); err != nil {
 		return nil, err
 	}
 
-	return createdIncome, nil
-}
-
-func (s *service) GetAllIncomes(ctx context.Context) ([]Income, error) {
-	incomes, err := s.Repository.GetAllIncomes(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return incomes, nil
+	return s.repo.CreateIncome(ctx, income)
 }
 
 func (s *service) GetIncomesByUserID(ctx context.Context, userID int) ([]Income, error) {
-	incomes, err := s.Repository.GetIncomesByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	return incomes, nil
+	return s.repo.GetIncomesByUserID(ctx, userID)
 }
 
-func (s *service) GetIncomeByID(ctx context.Context, id int) (*Income, error) {
-	income, err := s.Repository.GetIncomeByID(ctx, id)
+// GetIncome devuelve el ingreso solo si pertenece al usuario. Si es de otro
+// usuario responde "no encontrado" para no revelar que existe.
+func (s *service) GetIncome(ctx context.Context, userID, id int) (*Income, error) {
+	income, err := s.repo.GetIncomeByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-
+	if !common.IsOwnedBy(income, userID) {
+		return nil, ErrIncomeNotFound
+	}
 	return income, nil
 }
 
-func (s *service) UpdateIncome(ctx context.Context, id int, request UpdateIncomeRequest) (*Income, error) {
-	existingIncome, err := s.Repository.GetIncomeByID(ctx, id)
+func (s *service) UpdateIncome(ctx context.Context, userID, id int, request UpdateIncomeRequest) (*Income, error) {
+	income, err := s.GetIncome(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
 
-	date, err := time.Parse("2006-01-02", request.Date)
+	date, err := common.ParseDate(request.Date)
 	if err != nil {
 		return nil, ErrInvalidIncomeData
 	}
 
-	existingIncome.Amount = request.Amount
-	existingIncome.Source = request.Source
-	existingIncome.Date = date
-	existingIncome.UpdatedAt = time.Now()
-
-	updatedIncome, err := s.Repository.UpdateIncome(ctx, existingIncome)
-	if err != nil {
+	income.Amount = request.Amount
+	income.Source = request.Source
+	income.Date = date
+	income.UpdatedAt = s.now()
+	if err := income.Validate(); err != nil {
 		return nil, err
 	}
 
-	return updatedIncome, nil
+	return s.repo.UpdateIncome(ctx, income)
 }
 
-func (s *service) DeleteIncome(ctx context.Context, id int) error {
-	_, err := s.Repository.GetIncomeByID(ctx, id)
-	if err != nil {
+func (s *service) DeleteIncome(ctx context.Context, userID, id int) error {
+	if _, err := s.GetIncome(ctx, userID, id); err != nil {
 		return err
 	}
-
-	err = s.Repository.DeleteIncome(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return s.repo.DeleteIncome(ctx, id)
 }

@@ -9,10 +9,10 @@ import AddPayment from './pages/AddPayment';
 import AddIncome from './pages/AddIncome';
 import History from './pages/History';
 import ChangePassword from './pages/ChangePassword';
+import { isAuthenticated } from './config/api';
 
 const PrivateRoute = ({ children }) => {
-  const user = localStorage.getItem('user');
-  return user ? children : <Navigate to="/" />;
+  return isAuthenticated() ? children : <Navigate to="/" />;
 };
 
 function App() {

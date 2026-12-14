@@ -1,35 +1,20 @@
 package debt
 
-import "math"
+import "github.com/payvue/payvue-backend/pkg/domain/common"
 
+// ToDebtResponse convierte la entidad en su representación JSON.
 func ToDebtResponse(debt *Debt) DebtResponse {
-	remainingPayments := 0
-	if debt.InstallmentAmount > 0 {
-		remainingPayments = int(math.Floor(debt.RemainingAmount / debt.InstallmentAmount))
-	}
-
 	return DebtResponse{
 		ID:                debt.ID,
 		Name:              debt.Name,
 		TotalAmount:       debt.TotalAmount,
 		RemainingAmount:   debt.RemainingAmount,
-		DueDate:           debt.DueDate.Format("2006-01-02"),
+		DueDate:           debt.DueDate.Format(common.DateLayout),
 		InterestRate:      debt.InterestRate,
 		NumInstallments:   debt.NumInstallments,
 		InstallmentAmount: debt.InstallmentAmount,
 		PaymentDay:        debt.PaymentDay,
-		RemainingPayments: remainingPayments,
+		RemainingPayments: debt.RemainingPayments(),
 		Paid:              debt.Paid,
-	}
-}
-
-func ToDebtListResponse(debts []Debt) DebtListResponse {
-	responses := make([]DebtResponse, len(debts))
-	for i, debt := range debts {
-		responses[i] = ToDebtResponse(&debt)
-	}
-
-	return DebtListResponse{
-		Debts: responses,
 	}
 }

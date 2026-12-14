@@ -34,13 +34,8 @@ function ForgotPassword() {
           </form>
         ) : (
           <div style={{ textAlign: 'center', padding: '20px' }}>
-            <div style={{ marginBottom: '20px', color: '#22c55e' }}>
-              <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                <polyline points="22 4 12 14.01 9 11.01"/>
-              </svg>
-            </div>
-            <p>Se ha enviado un enlace de recuperación a tu correo electrónico.</p>
+            <p style={{ fontWeight: 600, marginBottom: '10px' }}>La recuperación por correo aún no está disponible.</p>
+            <p>Si recuerdas tu contraseña actual, puedes cambiarla desde el menú <strong>Cambiar Contraseña</strong> después de iniciar sesión.</p>
           </div>
         )}
 

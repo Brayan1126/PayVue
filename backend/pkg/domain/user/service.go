@@ -8,82 +8,86 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-var (
-	ErrUserNotFound       = errors.New("user not found")
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrEmailAlreadyExists = errors.New("email already exists")
-	ErrDatabaseError      = errors.New("database error")
-	ErrHashingPassword    = errors.New("error hashing password")
-)
-
+// Service define los casos de uso de cuentas de usuario.
 type Service interface {
 	Register(ctx context.Context, request RegisterRequest) (*User, error)
 	Login(ctx context.Context, request LoginRequest) (*User, error)
-	GetUserByEmail(ctx context.Context, email string) (*User, error)
+	ChangePassword(ctx context.Context, userID int, currentPassword, newPassword string) error
 }
 
 type service struct {
-	*Container
+	repo Repository
+	now  func() time.Time
 }
 
-func New(container *Container) Service {
-	return &service{
-		Container: container,
-	}
+// New crea el servicio de usuarios con su repositorio (inyección de dependencias).
+func New(repo Repository) Service {
+	return &service{repo: repo, now: time.Now}
 }
 
 func (s *service) Register(ctx context.Context, request RegisterRequest) (*User, error) {
-	// Verificar si el email ya existe
-	existingUser, err := s.Repository.GetUserByEmail(ctx, request.Email)
-	if err != nil && err != ErrUserNotFound {
+	email := NormalizeEmail(request.Email)
+	if len(request.Password) < MinPasswordLength {
+		return nil, ErrWeakPassword
+	}
+
+	existing, err := s.repo.GetUserByEmail(ctx, email)
+	if err != nil && !errors.Is(err, ErrUserNotFound) {
 		return nil, err
 	}
-	if existingUser != nil {
+	if existing != nil {
 		return nil, ErrEmailAlreadyExists
 	}
 
-	// Hash de la contraseña
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(request.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, ErrHashingPassword
 	}
 
-	user := &User{
-		Email:        request.Email,
-		PasswordHash: string(hashedPassword),
-		CreatedAt:    time.Now(),
-		UpdatedAt:    time.Now(),
-	}
-
-	createdUser, err := s.Repository.CreateUser(ctx, user)
-	if err != nil {
-		return nil, err
-	}
-
-	return createdUser, nil
+	now := s.now()
+	return s.repo.CreateUser(ctx, &User{
+		Email:        email,
+		PasswordHash: string(hash),
+		CreatedAt:    now,
+		UpdatedAt:    now,
+	})
 }
 
+// Login devuelve el usuario si las credenciales son correctas. Ante email
+// inexistente o contraseña errónea responde el mismo error, para no revelar
+// qué cuentas existen.
 func (s *service) Login(ctx context.Context, request LoginRequest) (*User, error) {
-	// Buscar usuario por email
-	user, err := s.Repository.GetUserByEmail(ctx, request.Email)
+	u, err := s.repo.GetUserByEmail(ctx, NormalizeEmail(request.Email))
 	if err != nil {
-		return nil, ErrInvalidCredentials
-	}
-
-	// Verificar contraseña
-	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(request.Password))
-	if err != nil {
-		return nil, ErrInvalidCredentials
-	}
-
-	return user, nil
-}
-
-func (s *service) GetUserByEmail(ctx context.Context, email string) (*User, error) {
-	user, err := s.Repository.GetUserByEmail(ctx, email)
-	if err != nil {
+		if errors.Is(err, ErrUserNotFound) {
+			return nil, ErrInvalidCredentials
+		}
 		return nil, err
 	}
 
-	return user, nil
+	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(request.Password)); err != nil {
+		return nil, ErrInvalidCredentials
+	}
+	return u, nil
+}
+
+// ChangePassword exige la contraseña actual antes de guardar la nueva.
+func (s *service) ChangePassword(ctx context.Context, userID int, currentPassword, newPassword string) error {
+	if len(newPassword) < MinPasswordLength {
+		return ErrWeakPassword
+	}
+
+	u, err := s.repo.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(currentPassword)); err != nil {
+		return ErrInvalidCredentials
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return ErrHashingPassword
+	}
+	return s.repo.UpdatePassword(ctx, userID, string(hash), s.now())
 }

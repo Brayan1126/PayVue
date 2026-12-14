@@ -62,7 +62,10 @@ export function mockAdapter(config) {
   const body = parseBody(config.data);
 
   if (path === '/auth/login' || path === '/auth/register') {
-    return respond(config, 200, { user_id: 1, email: body.email || 'demo@payvue.com', message: 'OK' });
+    return respond(config, 200, { user_id: 1, email: body.email || 'demo@payvue.com', token: 'mock-token', message: 'OK' });
+  }
+  if (path === '/auth/change-password') {
+    return respond(config, 200, { message: 'Contraseña actualizada exitosamente' });
   }
   if (path === '/auth/logout') {
     return respond(config, 200, { message: 'Sesión cerrada exitosamente' });

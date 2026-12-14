@@ -1,0 +1,6 @@
+*.db
+data/
+uploads/
+bin/
+coverage.out
+.env

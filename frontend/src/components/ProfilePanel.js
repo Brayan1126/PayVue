@@ -13,7 +13,6 @@ function ProfilePanel({ isOpen, onClose }) {
   const handleSave = () => {
     const user = JSON.parse(localStorage.getItem('user') || '{}');
     user.username = username;
-    user.email = email;
     localStorage.setItem('user', JSON.stringify(user));
     onClose();
   };
@@ -61,10 +60,11 @@ function ProfilePanel({ isOpen, onClose }) {
             <input
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="tu@email.com"
+              readOnly
+              title="El email identifica tu cuenta y no se puede cambiar"
             />
           </div>
+          <p style={{ fontSize: '0.8rem', color: '#666', margin: '0 0 12px' }}>El nombre se guarda solo en este dispositivo.</p>
           <button className="btn-modal" onClick={handleSave}>Guardar</button>
         </div>
       </div>

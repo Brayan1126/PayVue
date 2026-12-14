@@ -10,7 +10,11 @@ services:
     environment:
       - PORT=8080
       - DATABASE_PATH=/app/data/payvue.db
+      - UPLOAD_DIR=/app/uploads
       - ENVIRONMENT=development
+      # Define JWT_SECRET en tu entorno o en un archivo .env junto a este compose
+      - JWT_SECRET=${JWT_SECRET:-payvue-dev-secret-change-me}
+      - CORS_ALLOWED_ORIGINS=http://localhost:3000
     ports:
       - "8080:8080"
     volumes:

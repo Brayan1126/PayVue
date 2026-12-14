@@ -2,51 +2,64 @@ import axios from 'axios';
 import { mockAdapter } from './mockApi';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
+const STORAGE_KEY = 'user';
 
-// Crear instancia de axios con configuración base
+// Lectura segura de la sesión guardada (si el JSON está corrupto, no hay sesión).
+export const getUserData = () => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+
+export const setUserData = (userData) => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
+};
+
+export const clearUserData = () => {
+  localStorage.removeItem(STORAGE_KEY);
+};
+
+export const getToken = () => getUserData().token || '';
+
+export const isAuthenticated = () => Boolean(getToken());
+
+// Los recibos se abren en <img>/pestaña nueva, donde no se pueden enviar
+// headers: la API acepta el token como parámetro solo en esa ruta.
+export const receiptUrl = (path) =>
+  path ? `${API_URL}${path}?token=${encodeURIComponent(getToken())}` : '';
+
 const api = axios.create({
   baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json'
-  },
+  headers: { 'Content-Type': 'application/json' },
   // Sin backend: REACT_APP_MOCK_API=true usa datos falsos en memoria
   ...(process.env.REACT_APP_MOCK_API === 'true' ? { adapter: mockAdapter } : {})
 });
 
-// Interceptor para añadir el user_id a todas las peticiones
-api.interceptors.request.use(
-  (config) => {
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
-    if (user.user_id) {
-      config.headers['X-User-ID'] = user.user_id;
-    }
-    return config;
-  },
+// Cada petición lleva el token de sesión.
+api.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+// Si la sesión expiró o el token no es válido, se cierra la sesión.
+api.interceptors.response.use(
+  (response) => response,
   (error) => {
+    const isLoginRequest = error.config?.url?.startsWith('/auth/');
+    if (error.response?.status === 401 && !isLoginRequest) {
+      clearUserData();
+      if (window.location.pathname !== '/') {
+        window.location.assign('/');
+      }
+    }
     return Promise.reject(error);
   }
 );
-
-// Función helper para obtener el user_id actual
-export const getCurrentUserId = () => {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-  return user.user_id || 0;
-};
-
-// Función helper para limpiar datos del usuario
-export const clearUserData = () => {
-  localStorage.removeItem('user');
-};
-
-// Función helper para guardar datos del usuario
-export const setUserData = (userData) => {
-  localStorage.setItem('user', JSON.stringify(userData));
-};
-
-// Función helper para obtener datos del usuario
-export const getUserData = () => {
-  return JSON.parse(localStorage.getItem('user') || '{}');
-};
 
 export { api };
 export default API_URL;

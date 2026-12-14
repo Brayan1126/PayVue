@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Toast from '../components/Toast';
-import { api, getCurrentUserId } from '../config/api';
+import { api } from '../config/api';
 
 function AddPayment() {
   const navigate = useNavigate();
@@ -28,7 +28,6 @@ function AddPayment() {
       const data = new FormData();
       data.append('amount', formData.amount);
       data.append('debt_id', formData.debt_id);
-      data.append('user_id', getCurrentUserId());
       if (formData.receipt) data.append('receipt', formData.receipt);
 
       await api.post('/finances/payment', data, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -37,7 +36,7 @@ function AddPayment() {
       fetchDebts();
       setTimeout(() => { setToast({ show: false, message: '', type: '' }); navigate('/dashboard'); }, 2000);
     } catch (error) {
-      setToast({ show: true, message: 'Error al guardar el pago', type: 'error' });
+      setToast({ show: true, message: error.response?.data?.message || 'Error al guardar el pago', type: 'error' });
       setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
     } finally {
       setLoading(false);
@@ -66,7 +65,7 @@ function AddPayment() {
             <label>Selección de la deuda</label>
             <select value={formData.debt_id} onChange={(e) => setFormData({ ...formData, debt_id: e.target.value })} required>
               <option value="">Selecciona deuda</option>
-              {debts.map((debt) => (<option key={debt.id} value={debt.id}>{debt.name} - ${debt.remaining_amount?.toLocaleString('es-CO')}</option>))}
+              {debts.filter((debt) => !debt.paid).map((debt) => (<option key={debt.id} value={debt.id}>{debt.name} - ${debt.remaining_amount?.toLocaleString('es-CO')}</option>))}
             </select>
           </div>
           <button type="submit" className="btn-modal" disabled={loading}>{loading ? 'Guardando...' : 'Guardar'}</button>

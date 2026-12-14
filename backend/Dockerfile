@@ -1,42 +1,29 @@
-# Build stage
-FROM golang:1.21-alpine AS builder
-
-# Install build dependencies (gcc, musl-dev for CGO)
-RUN apk add --no-cache gcc musl-dev sqlite-dev
+# Build stage: el driver SQLite es Go puro, así que no hace falta gcc (CGO_ENABLED=0).
+FROM golang:1.23-alpine AS builder
 
 WORKDIR /app
 
-# Copy go mod files
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy source code
 COPY . .
 
-# Build the unified server
-RUN CGO_ENABLED=1 GOOS=linux go build -o /app/bin/server ./cmd/server/main.go
+# Las pruebas deben pasar para que la imagen se construya.
+RUN CGO_ENABLED=0 go test ./... && \
+    CGO_ENABLED=0 GOOS=linux go build -o /app/bin/server ./cmd/server
 
 # Runtime stage
-FROM alpine:latest
+FROM alpine:3.20
 
-# Install runtime dependencies
-RUN apk add --no-cache sqlite-libs ca-certificates
+RUN apk add --no-cache ca-certificates wget
 
 WORKDIR /app
-
-# Copy binary from builder
 COPY --from=builder /app/bin/server /app/server
-
-# Create directories
 RUN mkdir -p /app/uploads /app/data
 
-# Expose port
 EXPOSE 8080
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
 
-# Run the server
 CMD ["./server"]
-

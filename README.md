@@ -1,88 +1,81 @@
 # PayVue
 
-Aplicación web de finanzas personales: registra ingresos, deudas y pagos (con recibo adjunto) y muestra un dashboard con el resumen y gráficas.
+Aplicación web de finanzas personales: registra ingresos, deudas y pagos (con recibo adjunto) y muestra un Dashboard con el estado financiero del mes.
 
 | Parte | Tecnología | Carpeta |
 |-------|------------|---------|
-| API | Go + chi + SQLite | [backend/](backend/) |
-| Interfaz | React 19 (Create React App) + Chart.js | [frontend/](frontend/) |
-| Wireframes | SVG listos para importar en Figma | [wireframes/](wireframes/) |
+| API REST | Go + chi + SQLite (Go puro) + JWT | [backend/](backend/) |
+| Interfaz | React 19 + react-router 7 + Chart.js | [frontend/](frontend/) |
+| Documentación | Arquitectura, POO, requisitos, pruebas, refinamientos | [docs/](docs/) |
+| Wireframes | SVG importables en Figma | [wireframes/](wireframes/) |
 
 ```
-┌──────────────┐   HTTP + header X-User-ID   ┌──────────────────┐     ┌──────────┐
-│  Frontend    │ ──────────────────────────▶ │  API (Go, :8080) │ ──▶ │  SQLite  │
-│  React :3000 │                             │  cmd/server      │     │ payvue.db│
-└──────────────┘                             └──────────────────┘     └──────────┘
-                                                      │
-                                                      ▼
-                                               ./uploads (recibos)
+┌──────────────┐  Authorization: Bearer <JWT>  ┌──────────────────┐     ┌──────────┐
+│  Frontend    │ ────────────────────────────▶ │  API (Go, :8080) │ ──▶ │  SQLite  │
+│  React :3000 │                               │  cmd/server      │     │ payvue.db│
+└──────────────┘                               └────────┬─────────┘     └──────────┘
+                                                        ▼
+                                                 uploads/ (recibos)
 ```
-
----
 
 ## Inicio rápido
 
-### Opción A: Docker (todo junto)
-
-Requiere Docker Desktop.
+### Opción A: Docker
 
 ```bash
+echo JWT_SECRET=un-secreto-largo > .env
 docker compose up -d --build
 ```
 
-- Frontend: http://localhost:3000
-- API: http://localhost:8080 (health check en `/health`)
+Frontend en http://localhost:3000 · API en http://localhost:8080.
 
-La base de datos queda en `backend/data/` y los recibos en `backend/uploads/`.
+### Opción B: sin Docker
 
-### Opción B: Sin Docker
-
-Requiere Go 1.21+, un compilador de C (GCC/MinGW, lo necesita el driver de SQLite) y Node 18+.
+Requiere Go 1.21+ y Node 20+ (no hace falta gcc).
 
 ```bash
 # Terminal 1: API
-cd backend
-CGO_ENABLED=1 go run ./cmd/server
+cd backend && go run ./cmd/server
 
 # Terminal 2: frontend
-cd frontend
-npm install
-npm start
+cd frontend && npm install && npm start
 ```
 
-### Opción C: Solo frontend, sin backend (demo / capturas)
-
-El frontend trae un **modo mock** con datos de ejemplo en memoria. Sirve para ver la app o tomar capturas sin instalar Go ni Docker.
+### Opción C: solo el frontend, con datos de ejemplo
 
 ```bash
 cd frontend
 echo REACT_APP_MOCK_API=true > .env.local
-npm install
-npm start
+npm install && npm start
 ```
 
-Inicia sesión con cualquier email y contraseña. Para volver a usar la API real, borra `.env.local` o pon la variable en `false`. Más detalle en [frontend/README.md](frontend/README.md).
-
----
+Acepta cualquier email y contraseña. Útil para demos y capturas.
 
 ## Funcionalidades
 
-- **Autenticación:** registro y login con email y contraseña (bcrypt).
-- **Ingresos:** crear, listar, editar y eliminar.
-- **Deudas:** monto total, monto restante, cuota, número de cuotas, día de pago, fecha límite y tasa de interés.
-- **Pagos:** se asocian a una deuda y se puede adjuntar un recibo (imagen o PDF, máximo 10 MB).
-- **Dashboard:** ingresos, ahorro y gastos del mes, gráfica de ingresos, deudas restantes, próximas a vencer y gastos por mes.
-- **Historial:** tablas filtrables de deudas, ingresos y pagos, con edición, eliminación y visor de recibos.
+- **Cuentas:** registro, inicio de sesión con token (JWT, 24 h por defecto) y cambio de contraseña.
+- **Ingresos y deudas:** crear, listar, editar y eliminar. Cada deuda calcula sus cuotas restantes.
+- **Pagos:** se abonan a una deuda, descuentan el saldo y aceptan un recibo (jpg, png, webp o pdf, máx. 10 MB). Al eliminar un pago, su monto vuelve a la deuda.
+- **Dashboard:** ingresos del mes, cuotas del mes, ahorro, gráficas, deudas próximas a vencer y enlaces directos al historial.
+- **Historial:** pestañas Ingresos, Deudas y Pagos con filtros. Se pueden abrir directamente con `/history?tab=incomes|debts|payments`.
+- **Privacidad:** cada usuario solo ve y modifica sus propios datos y recibos.
 
-## Limitaciones conocidas
+## Pruebas
 
-- **No hay autenticación real en la API.** El usuario se identifica solo con el header `X-User-ID`, que el frontend toma de `localStorage`. No hay tokens ni sesiones: cualquiera que conozca un ID puede leer o modificar los datos de ese usuario. Si no se envía el header, los `GET` devuelven los registros de **todos** los usuarios.
-- "Recuperar contraseña", "Cambiar contraseña" y "Editar perfil" existen solo en el frontend; la API no tiene endpoints para ellos.
-- No hay tests automatizados.
+```bash
+cd backend  && go test ./...        # 35 pruebas (unitarias + integración sobre SQLite real)
+cd frontend && npm run test:ci      # 22 pruebas (Jest + Testing Library)
+```
 
-## Documentación adicional
+Resultados, cobertura y trazabilidad con los requisitos en [docs/PRUEBAS_SOFTWARE.md](docs/PRUEBAS_SOFTWARE.md) y [docs/REQUISITOS_Y_TRAZABILIDAD.md](docs/REQUISITOS_Y_TRAZABILIDAD.md).
 
-- [backend/README.md](backend/README.md): API, endpoints, configuración y estructura.
-- [frontend/README.md](frontend/README.md): pantallas, modo mock y despliegue.
-- [backend/docs/](backend/docs/): documentación académica (arquitectura, patrones de diseño, SOLID, pruebas, despliegue).
-- [CHANGELOG.md](CHANGELOG.md)
+## Pendiente
+
+Ver el backlog en [docs/REFINAMIENTOS.md](docs/REFINAMIENTOS.md#4-backlog-comentarios-de-usuarios-que-no-se-implementaron-en-esta-iteración):
+- recuperación de contraseña por correo (la pantalla existe, pero indica que aún no está disponible);
+- categorías de ingresos por negocio;
+- ahorros compartidos;
+- rediseño visual;
+- repetir la prueba de usabilidad sobre esta versión.
+
+Cambios por versión en [CHANGELOG.md](CHANGELOG.md).

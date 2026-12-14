@@ -41,42 +41,6 @@ func (r *repository) CreateIncome(ctx context.Context, i *income.Income) (*incom
 	return i, nil
 }
 
-func (r *repository) GetAllIncomes(ctx context.Context) ([]income.Income, error) {
-	query := `
-		SELECT id, COALESCE(user_id, 0), amount, source, date, created_at, updated_at
-		FROM incomes
-		ORDER BY date DESC
-	`
-
-	rows, err := r.db.QueryContext(ctx, query)
-	if err != nil {
-		return nil, income.ErrDatabaseError
-	}
-	defer rows.Close()
-
-	var incomes []income.Income
-	for rows.Next() {
-		var i income.Income
-		err := rows.Scan(
-			&i.ID, &i.UserID, &i.Amount, &i.Source, &i.Date, &i.CreatedAt, &i.UpdatedAt,
-		)
-		if err != nil {
-			return nil, income.ErrDatabaseError
-		}
-		incomes = append(incomes, i)
-	}
-
-	if err = rows.Err(); err != nil {
-		return nil, income.ErrDatabaseError
-	}
-
-	if incomes == nil {
-		incomes = []income.Income{}
-	}
-
-	return incomes, nil
-}
-
 func (r *repository) GetIncomesByUserID(ctx context.Context, userID int) ([]income.Income, error) {
 	query := `
 		SELECT id, COALESCE(user_id, 0), amount, source, date, created_at, updated_at

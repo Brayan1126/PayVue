@@ -337,6 +337,33 @@ body {
   margin-bottom: 20px;
 }
 
+/* Encabezado de tarjeta con acceso directo al historial (refinamiento tras la prueba de usabilidad) */
+.card-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.card-header h3 {
+  margin-bottom: 0;
+}
+
+.card-link {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #1a1a1a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.card-link:hover {
+  color: #555;
+}
+
 /* Debts List */
 .debts-list {
   max-height: 300px;

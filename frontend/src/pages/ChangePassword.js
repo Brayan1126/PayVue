@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Toast from '../components/Toast';
+import { api } from '../config/api';
 
 function ChangePassword() {
   const navigate = useNavigate();
@@ -12,7 +13,7 @@ function ChangePassword() {
   const [toast, setToast] = useState({ show: false, message: '', type: '' });
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
@@ -30,17 +31,24 @@ function ChangePassword() {
       return;
     }
 
-    // Simular guardado
-    setTimeout(() => {
+    try {
+      await api.post('/auth/change-password', {
+        current_password: formData.currentPassword,
+        new_password: formData.newPassword
+      });
       setToast({ show: true, message: '¡Contraseña actualizada con éxito!', type: 'success' });
       setFormData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-      setLoading(false);
-      
       setTimeout(() => {
         setToast({ show: false, message: '', type: '' });
         navigate('/dashboard');
       }, 2000);
-    }, 1000);
+    } catch (error) {
+      const message = error.response?.data?.message || 'No se pudo cambiar la contraseña';
+      setToast({ show: true, message, type: 'error' });
+      setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleClose = () => {

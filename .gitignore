@@ -1,0 +1,15 @@
+# Datos locales (pueden contener usuarios y recibos reales)
+*.db
+backend/data/
+backend/uploads/
+
+# Secretos
+.env
+backend/.env
+
+# Artefactos de build y pruebas
+backend/bin/
+backend/coverage.out
+frontend/node_modules/
+frontend/build/
+frontend/coverage/

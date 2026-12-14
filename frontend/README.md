@@ -1,101 +1,77 @@
 # PayVue Frontend
 
-Interfaz web de PayVue en **React 19** (Create React App). Consume la API de [backend/](../backend/) para gestionar ingresos, deudas y pagos.
+Interfaz web de PayVue en **React 19** (Create React App). Consume la API de [backend/](../backend/).
 
-**Librerías principales:** react-router-dom 7 · axios · Chart.js + react-chartjs-2 · Bootstrap 5 + bootstrap-icons · MUI · SweetAlert2
-
----
+**Librerías principales:** react-router-dom 7 · axios · Chart.js + react-chartjs-2 · Bootstrap 5 · MUI · SweetAlert2
 
 ## Ejecutar
 
-Requiere Node 18+.
+Requiere Node 20+.
 
 ```bash
-cd frontend
 npm install
 npm start          # http://localhost:3000
 ```
 
-La app llama a la API en `REACT_APP_API_URL`; si no está definida, usa `http://localhost:8080`.
+La API se toma de `REACT_APP_API_URL` (por defecto `http://localhost:8080`).
 
-### Modo mock (sin backend)
+### Modo demo sin backend
 
-Para ver la app sin levantar la API (por ejemplo, para tomar capturas), crea `frontend/.env.local`:
+Crea `frontend/.env.local` con:
 
 ```env
 REACT_APP_MOCK_API=true
 ```
 
-y reinicia `npm start`. En este modo:
-
-- El login y el registro aceptan cualquier email y contraseña.
-- El dashboard y el historial cargan datos de ejemplo (ingresos, 3 deudas y algunos pagos).
-- Crear, editar y eliminar funcionan en memoria; los cambios **se pierden al recargar** la página.
-- "Ver recibo" no muestra imagen, porque los pagos de ejemplo no tienen archivo.
-
-El mock está en [src/config/mockApi.js](src/config/mockApi.js) y se activa desde [src/config/api.js](src/config/api.js). Para volver a la API real, borra `.env.local` o pon la variable en `false`. Git ignora `.env.local`.
-
-### Variables de entorno
+y reinicia `npm start`. El login acepta cualquier email y contraseña, y las pantallas cargan datos de ejemplo de [src/config/mockApi.js](src/config/mockApi.js). Los cambios viven en memoria y se pierden al recargar la página. Git ignora `.env.local`.
 
 | Variable | Descripción | Por defecto |
 |----------|-------------|-------------|
-| `REACT_APP_API_URL` | URL base de la API | `http://localhost:8080` |
-| `REACT_APP_MOCK_API` | `true` usa datos falsos en lugar de la API | sin definir (API real) |
+| `REACT_APP_API_URL` | URL de la API | `http://localhost:8080` |
+| `REACT_APP_MOCK_API` | `true` usa datos de ejemplo | sin definir |
 
-Son variables de CRA: se fijan **al compilar**, así que hay que reiniciar `npm start` o volver a hacer el build después de cambiarlas.
+Las variables de CRA se fijan al compilar: hay que reiniciar `npm start` o volver a hacer el build después de cambiarlas.
 
----
+## Sesión
+
+1. El login guarda `{ user_id, email, token }` en `localStorage`.
+2. [src/config/api.js](src/config/api.js) añade `Authorization: Bearer <token>` a cada petición.
+3. Si la API responde **401** (token expirado o inválido), se borra la sesión y se vuelve al login.
+4. `PrivateRoute` exige que exista un token.
 
 ## Pantallas
 
-| Ruta | Página | Descripción |
-|------|--------|-------------|
-| `/` | `Login` | Inicio de sesión |
-| `/register` | `Register` | Crear cuenta |
-| `/forgot-password` | `ForgotPassword` | Recuperar contraseña (solo interfaz, no hay endpoint) |
-| `/dashboard` | `Dashboard` | Resumen, gráficas, deudas restantes y próximas a vencer |
-| `/add-debt` | `AddDebt` | Formulario de deuda |
-| `/add-income` | `AddIncome` | Formulario de ingreso |
-| `/add-payment` | `AddPayment` | Formulario de pago con recibo |
-| `/history` | `History` | Tablas filtrables con edición, eliminación y visor de recibos |
-| `/change-password` | `ChangePassword` | Cambiar contraseña (solo interfaz, no hay endpoint) |
+| Ruta | Página | Notas |
+|------|--------|-------|
+| `/` | Login | |
+| `/register` | Registro | |
+| `/forgot-password` | Recuperar contraseña | Indica que la función aún no está disponible (backlog) |
+| `/dashboard` | Dashboard | Ingresos del mes, cuotas, ahorro, gráficas y enlaces "Ver historial…" |
+| `/add-debt` · `/add-income` · `/add-payment` | Formularios | El pago solo lista deudas pendientes |
+| `/history?tab=incomes\|debts\|payments` | Historial | Abre en Ingresos por defecto; filtros, edición, eliminación y visor de recibos |
+| `/change-password` | Cambiar contraseña | Usa `POST /auth/change-password` |
 
-Todas las rutas excepto login, registro y recuperar contraseña están protegidas por `PrivateRoute`: si no hay `user` en `localStorage`, redirige a `/`.
+## Pruebas
 
-El Dashboard y el Historial recargan los datos cada 5 segundos.
-
-## Cómo se comunica con la API
-
-Todas las llamadas pasan por la instancia `api` de [src/config/api.js](src/config/api.js):
-
-1. Al hacer login, se guarda `{ user_id, email }` en `localStorage` con la clave `user`.
-2. Un interceptor de axios añade el header `X-User-ID` a cada petición.
-3. "Cerrar sesión" borra esa clave de `localStorage`.
-
-No se usan tokens. Las limitaciones que esto implica están descritas en el [README del backend](../backend/README.md#identificación-del-usuario).
-
-## Estructura
-
-```
-src/
-├── App.js               # Rutas y PrivateRoute
-├── index.js / index.css # Entrada y estilos globales
-├── config/
-│   ├── api.js           # Instancia axios, interceptor X-User-ID, helpers de usuario
-│   └── mockApi.js       # Datos de ejemplo para el modo mock
-├── components/
-│   ├── Sidebar.js       # Menú lateral
-│   ├── ProfilePanel.js  # Panel lateral de perfil
-│   └── Toast.js         # Notificaciones
-├── pages/               # Una página por ruta (ver tabla)
-└── utils/alert.js       # Alertas con SweetAlert2
+```bash
+npm run test:ci        # 22 pruebas
+npm run test:coverage  # con cobertura
 ```
 
-## Build y despliegue
+| Archivo | Qué prueba |
+|---------|------------|
+| `src/utils/finance.test.js` | Cálculos del Dashboard (ingresos del mes, días hasta el pago, cuotas, pagos por mes) |
+| `src/config/api.test.js` | Token en cada petición, URL de recibos, cierre de sesión ante 401 |
+| `src/pages/History.test.js` | Enlace Dashboard → historial de ingresos y pestaña por defecto (refinamiento tras Maze) |
+| `src/App.test.js` | Rutas protegidas |
+
+`package.json` define un `moduleNameMapper` porque Jest 27, el que trae CRA, no resuelve los `exports` de axios 1 ni de react-router 7.
+
+## Build
 
 ```bash
 npm run build      # genera build/
 ```
 
-- **Docker:** el [Dockerfile](Dockerfile) compila con Node 18 y sirve `build/` con nginx ([nginx.conf](nginx.conf)) en el puerto 80. `docker-compose` lo publica en el 3000 y pasa `REACT_APP_API_URL` como argumento de build.
-- **Vercel:** [vercel.json](vercel.json) compila con `@vercel/static-build` y redirige todas las rutas a `index.html`. `REACT_APP_API_URL` se toma del secreto `@api_url`.
+- **Docker:** el [Dockerfile](Dockerfile) compila con Node 20 y sirve el build con nginx.
+- **Vercel:** ver [vercel.json](vercel.json).

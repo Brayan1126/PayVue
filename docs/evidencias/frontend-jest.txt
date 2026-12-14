@@ -1,0 +1,51 @@
+PASS src/utils/finance.test.js
+  UT-F01 parseLocalDate
+    √ interpreta AAAA-MM-DD como fecha local (sin desfase de zona horaria) (4 ms)
+    √ devuelve null con valores inválidos (1 ms)
+  UT-F02 monthlySummary
+    √ suma solo ingresos del mes actual y cuotas de deudas pendientes (2 ms)
+    √ el ahorro puede ser negativo (1 ms)
+  UT-F03 daysUntilPayment
+    √ día de pago más adelante en el mes (1 ms)
+    √ el día de pago es hoy (1 ms)
+    √ si ya pasó, cuenta hasta el mes siguiente
+    √ día 31 en un mes de 30 días usa el último día del mes (1 ms)
+  UT-F04 remainingInstallments
+    √ redondea hacia arriba la cuota parcial (1 ms)
+  UT-F05 paymentsByMonth
+    √ agrupa los pagos del año por mes (1 ms)
+PASS src/config/api.test.js
+  UT-F06 sesión y token
+    √ sin sesión no hay token ni autenticación (2 ms)
+    √ con sesión, cada petición lleva Authorization: Bearer <token> (1 ms)
+    √ un JSON corrupto en localStorage se trata como sesión cerrada (1 ms)
+    √ la URL del recibo incluye el token
+  UT-F07 respuesta 401
+    √ una respuesta 401 en rutas protegidas cierra la sesión
+    √ un 401 del login (credenciales erróneas) no borra nada ni redirige
+PASS src/App.test.js
+  IT-F02 rutas protegidas
+    √ sin sesión, entrar a /dashboard redirige al login (116 ms)
+    √ una sesión sin token (formato anterior con solo user_id) no da acceso (27 ms)
+PASS src/pages/History.test.js
+  UT-F08 resolveHistoryTab
+    √ por defecto abre Ingresos y acepta solo pestañas conocidas (3 ms)
+  IT-F01 refinamiento de navegación al historial (hallazgo de la prueba en Maze)
+    √ el Dashboard tiene un enlace directo al historial de ingresos (293 ms)
+    √ /history abre directamente en la pestaña Ingresos (83 ms)
+    √ ?tab=debts abre la pestaña Deudas (57 ms)
+-------------|---------|----------|---------|---------|-------------------
+File         | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------|---------|----------|---------|---------|-------------------
+All files    |   87.32 |    88.88 |   83.33 |   86.36 |                   
+ config      |   93.33 |    83.33 |   88.88 |   92.85 |                   
+  api.js     |   93.33 |    83.33 |   88.88 |   92.85 | 51,57             
+ utils       |   82.92 |    92.59 |      80 |   81.57 |                   
+  alert.js   |       0 |      100 |       0 |       0 | 3-32              
+  finance.js |     100 |    92.59 |     100 |     100 | 16,56             
+-------------|---------|----------|---------|---------|-------------------
+Test Suites: 4 passed, 4 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        8.092 s
+Ran all test suites.

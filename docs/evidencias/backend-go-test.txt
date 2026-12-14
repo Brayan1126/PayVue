@@ -1,0 +1,75 @@
+--- PASS: TestUT18_GenerateAndValidateToken (0.00s)
+--- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens (0.00s)
+    --- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens/vacío (0.00s)
+    --- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens/basura (0.00s)
+    --- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens/firma_alterada (0.00s)
+    --- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens/expirado (0.00s)
+    --- PASS: TestUT19_RejectsTamperedExpiredOrForeignTokens/firmado_con_otro (0.00s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/auth	1.678s	coverage: 83.3% of statements
+--- PASS: TestUT10_CreateDebtValid (0.00s)
+--- PASS: TestUT11_CreateDebtRejectsInvalidData (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/día_de_pago_32 (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/cuota_cero (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/interés_negativo (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/fecha_inválida (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/nombre_vacío (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/total_cero (0.00s)
+    --- PASS: TestUT11_CreateDebtRejectsInvalidData/restante_mayor_que_el_total (0.00s)
+--- PASS: TestUT12_RemainingPaymentsRoundsUp (0.00s)
+--- PASS: TestUT13_OtherUserCannotAccessDebt (0.00s)
+--- PASS: TestUT14_UpdateDebtToZeroMarksItPaid (0.00s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/domain/debt	1.089s	coverage: 87.0% of statements
+--- PASS: TestUT06_CreateIncomeValid (0.00s)
+--- PASS: TestUT07_CreateIncomeRejectsInvalidData (0.00s)
+    --- PASS: TestUT07_CreateIncomeRejectsInvalidData/monto_cero (0.00s)
+    --- PASS: TestUT07_CreateIncomeRejectsInvalidData/monto_negativo (0.00s)
+    --- PASS: TestUT07_CreateIncomeRejectsInvalidData/fuente_vacía (0.00s)
+    --- PASS: TestUT07_CreateIncomeRejectsInvalidData/fecha_inválida (0.00s)
+    --- PASS: TestUT07_CreateIncomeRejectsInvalidData/fecha_inexistente (0.00s)
+--- PASS: TestUT08_OtherUserCannotReadUpdateOrDeleteIncome (0.00s)
+--- PASS: TestUT09_OwnerCanUpdateAndDeleteIncome (0.00s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/domain/income	1.118s	coverage: 86.5% of statements
+--- PASS: TestUT15_CreatePaymentOnOwnDebt (0.00s)
+--- PASS: TestUT16_CreatePaymentRejectsInvalidCases (0.00s)
+    --- PASS: TestUT16_CreatePaymentRejectsInvalidCases/monto_cero (0.00s)
+    --- PASS: TestUT16_CreatePaymentRejectsInvalidCases/fecha_inválida (0.00s)
+    --- PASS: TestUT16_CreatePaymentRejectsInvalidCases/deuda_inexistente (0.00s)
+    --- PASS: TestUT16_CreatePaymentRejectsInvalidCases/deuda_de_otro_usuario (0.00s)
+    --- PASS: TestUT16_CreatePaymentRejectsInvalidCases/deuda_ya_saldada (0.00s)
+--- PASS: TestUT17_OnlyOwnerCanDeletePaymentOrSeeReceipt (0.00s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/domain/payment	1.139s	coverage: 73.9% of statements
+--- PASS: TestUT25_ChangePasswordRequiresCurrentPassword (0.53s)
+--- PASS: TestUT01_RegisterHashesPasswordAndNormalizesEmail (0.09s)
+--- PASS: TestUT02_RegisterRejectsDuplicateEmail (0.09s)
+--- PASS: TestUT03_RegisterRejectsShortPassword (0.00s)
+--- PASS: TestUT04_LoginWithValidCredentials (0.17s)
+--- PASS: TestUT05_LoginFailsWithSameErrorForWrongPasswordOrUnknownEmail (0.18s)
+    --- PASS: TestUT05_LoginFailsWithSameErrorForWrongPasswordOrUnknownEmail/email_inexistente (0.00s)
+    --- PASS: TestUT05_LoginFailsWithSameErrorForWrongPasswordOrUnknownEmail/contraseña_incorrecta (0.10s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/domain/user	2.352s	coverage: 85.3% of statements
+--- PASS: TestUT23_InitDBMigratesLegacySchema (0.07s)
+--- PASS: TestUT24_InitDBCreatesFolderAndSchema (0.06s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/repository/database	2.442s	coverage: 75.8% of statements
+--- PASS: TestIT01_HealthCheck (0.34s)
+--- PASS: TestIT02_RegisterLoginFlow (0.40s)
+--- PASS: TestIT03_FinanceRoutesRequireValidToken (0.06s)
+--- PASS: TestIT04_IncomeCRUD (0.26s)
+--- PASS: TestIT05_PaymentUpdatesDebtBalanceAndReceiptIsProtected (0.38s)
+--- PASS: TestIT06_UsersCannotSeeOrTouchEachOthersData (0.26s)
+--- PASS: TestIT07_DeletingPaymentRestoresDebtBalance (0.16s)
+--- PASS: TestIT08_PayingFullBalanceMarksDebtPaid (0.19s)
+--- PASS: TestIT10_ChangePassword (0.43s)
+--- PASS: TestIT09_RejectsInvalidReceiptType (0.16s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/rest/api	2.893s	coverage: 70.4% of statements
+--- PASS: TestUT20_SaveAcceptsAllowedTypesWithSafeName (0.02s)
+--- PASS: TestUT21_SaveRejectsDisallowedExtension (0.01s)
+--- PASS: TestUT22_PathBlocksTraversal (0.00s)
+PASS
+ok  	github.com/payvue/payvue-backend/pkg/utils/fileupload	0.695s	coverage: 62.1% of statements

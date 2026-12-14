@@ -44,45 +44,6 @@ func (r *repository) CreateDebt(ctx context.Context, d *debt.Debt) (*debt.Debt, 
 	return d, nil
 }
 
-func (r *repository) GetAllDebts(ctx context.Context) ([]debt.Debt, error) {
-	query := `
-		SELECT id, COALESCE(user_id, 0), name, total_amount, remaining_amount, due_date, interest_rate,
-		       num_installments, installment_amount, payment_day, paid, created_at, updated_at
-		FROM debts
-		ORDER BY created_at DESC
-	`
-
-	rows, err := r.db.QueryContext(ctx, query)
-	if err != nil {
-		return nil, debt.ErrDatabaseError
-	}
-	defer rows.Close()
-
-	var debts []debt.Debt
-	for rows.Next() {
-		var d debt.Debt
-		err := rows.Scan(
-			&d.ID, &d.UserID, &d.Name, &d.TotalAmount, &d.RemainingAmount, &d.DueDate,
-			&d.InterestRate, &d.NumInstallments, &d.InstallmentAmount,
-			&d.PaymentDay, &d.Paid, &d.CreatedAt, &d.UpdatedAt,
-		)
-		if err != nil {
-			return nil, debt.ErrDatabaseError
-		}
-		debts = append(debts, d)
-	}
-
-	if err = rows.Err(); err != nil {
-		return nil, debt.ErrDatabaseError
-	}
-
-	if debts == nil {
-		debts = []debt.Debt{}
-	}
-
-	return debts, nil
-}
-
 func (r *repository) GetDebtsByUserID(ctx context.Context, userID int) ([]debt.Debt, error) {
 	query := `
 		SELECT id, COALESCE(user_id, 0), name, total_amount, remaining_amount, due_date, interest_rate,

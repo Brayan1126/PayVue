@@ -1,15 +1,27 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Toast from '../components/Toast';
-import { api } from '../config/api';
-import API_URL from '../config/api';
+import { api, receiptUrl } from '../config/api';
+
+// Pestañas del historial. Se pueden abrir directamente con /history?tab=incomes|debts|payments
+export const HISTORY_TABS = [
+  { key: 'incomes', label: 'Ingresos' },
+  { key: 'debts', label: 'Deudas' },
+  { key: 'payments', label: 'Pagos' },
+];
+
+export const resolveHistoryTab = (value) =>
+  HISTORY_TABS.some((t) => t.key === value) ? value : 'incomes';
 
 function History() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [incomes, setIncomes] = useState([]);
   const [debts, setDebts] = useState([]);
   const [payments, setPayments] = useState([]);
-  const [activeTab, setActiveTab] = useState('debts');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = resolveHistoryTab(searchParams.get('tab'));
+  const setActiveTab = (tab) => setSearchParams({ tab });
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState({ start: '', end: '' });
   const [debtFilter, setDebtFilter] = useState('');
@@ -133,11 +145,14 @@ function History() {
         </header>
 
         <div style={{ display: 'flex', gap: '10px', marginBottom: '20px', flexWrap: 'wrap' }}>
-          {['debts', 'incomes', 'payments'].map(tab => (
-            <button key={tab} onClick={() => { setActiveTab(tab); clearFilters(); }} style={{ padding: '12px 25px', background: activeTab === tab ? '#1a1a1a' : '#fff', color: activeTab === tab ? '#fff' : '#1a1a1a', border: '1px solid #1a1a1a', borderRadius: '8px', cursor: 'pointer', fontFamily: 'Poppins, sans-serif', fontWeight: '500' }}>
-              {tab === 'debts' ? 'Deudas' : tab === 'incomes' ? 'Ingresos' : 'Pagos'}
-            </button>
-          ))}
+          {HISTORY_TABS.map(({ key, label }) => {
+            const count = { incomes: incomes.length, debts: debts.length, payments: payments.length }[key];
+            return (
+              <button key={key} role="tab" aria-selected={activeTab === key} onClick={() => { setActiveTab(key); clearFilters(); }} style={{ padding: '12px 25px', background: activeTab === key ? '#1a1a1a' : '#fff', color: activeTab === key ? '#fff' : '#1a1a1a', border: '1px solid #1a1a1a', borderRadius: '8px', cursor: 'pointer', fontFamily: 'Poppins, sans-serif', fontWeight: '500' }}>
+                {label} ({count})
+              </button>
+            );
+          })}
         </div>
 
         <div className="chart-card" style={{ marginBottom: '20px', padding: '20px' }}>
@@ -242,7 +257,7 @@ function History() {
                       <td>{payment.date || payment.created_at}</td>
                       <td>
                         {payment.receipt_url ? (
-                          <button onClick={() => setReceiptModal({ show: true, url: `${API_URL}${payment.receipt_url}` })} style={{ padding: '6px 12px', background: '#1a1a1a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem' }}>Ver Recibo</button>
+                          <button onClick={() => setReceiptModal({ show: true, url: receiptUrl(payment.receipt_url) })} style={{ padding: '6px 12px', background: '#1a1a1a', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '0.8rem' }}>Ver Recibo</button>
                         ) : (<span style={{ color: '#888', fontSize: '0.85rem' }}>Sin recibo</span>)}
                       </td>
                       <td><button onClick={() => setDeleteConfirm({ show: true, type: 'payment', id: payment.id })} style={{ ...actionBtnStyle, color: '#ef4444' }}><DeleteIcon /></button></td>

@@ -4,15 +4,28 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
 
-	_ "github.com/mattn/go-sqlite3"
+	_ "modernc.org/sqlite" // driver SQLite escrito en Go puro (no requiere gcc)
 )
 
+// InitDB abre (o crea) la base de datos SQLite y garantiza el esquema.
 func InitDB(dbPath string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite3", dbPath)
+	if dir := filepath.Dir(dbPath); dir != "." && dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, fmt.Errorf("error creating database folder: %w", err)
+		}
+	}
+
+	// foreign_keys: activa ON DELETE CASCADE; busy_timeout: evita "database is locked".
+	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)", filepath.ToSlash(dbPath))
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("error opening database: %w", err)
 	}
+	// SQLite admite un solo escritor a la vez.
+	db.SetMaxOpenConns(1)
 
 	if err := db.Ping(); err != nil {
 		return nil, fmt.Errorf("error connecting to database: %w", err)
@@ -22,9 +35,14 @@ func InitDB(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("error creating tables: %w", err)
 	}
 
-	// Ejecutar migración para añadir user_id si no existe
+	// La migración va antes de los índices: las bases de la primera versión
+	// no tienen la columna user_id que los índices necesitan.
 	if err := migrateUserID(db); err != nil {
 		log.Printf("Migration warning: %v", err)
+	}
+
+	if err := createIndexes(db); err != nil {
+		return nil, fmt.Errorf("error creating indexes: %w", err)
 	}
 
 	return db, nil
@@ -53,8 +71,7 @@ func createTables(db *sql.DB) error {
 		payment_day INTEGER NOT NULL,
 		paid BOOLEAN DEFAULT 0,
 		created_at DATETIME NOT NULL,
-		updated_at DATETIME NOT NULL,
-		FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		updated_at DATETIME NOT NULL
 	);
 
 	CREATE TABLE IF NOT EXISTS incomes (
@@ -64,8 +81,7 @@ func createTables(db *sql.DB) error {
 		source TEXT NOT NULL,
 		date DATETIME NOT NULL,
 		created_at DATETIME NOT NULL,
-		updated_at DATETIME NOT NULL,
-		FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		updated_at DATETIME NOT NULL
 	);
 
 	CREATE TABLE IF NOT EXISTS payments (
@@ -77,42 +93,44 @@ func createTables(db *sql.DB) error {
 		date DATETIME NOT NULL,
 		created_at DATETIME NOT NULL,
 		updated_at DATETIME NOT NULL,
-		FOREIGN KEY (debt_id) REFERENCES debts(id) ON DELETE CASCADE,
-		FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+		FOREIGN KEY (debt_id) REFERENCES debts(id) ON DELETE CASCADE
 	);
-
-	CREATE INDEX IF NOT EXISTS idx_debts_user_id ON debts(user_id);
-	CREATE INDEX IF NOT EXISTS idx_incomes_user_id ON incomes(user_id);
-	CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
 	`
 
 	_, err := db.Exec(schema)
 	return err
 }
 
-// Migración para añadir user_id a tablas existentes
+func createIndexes(db *sql.DB) error {
+	_, err := db.Exec(`
+	CREATE INDEX IF NOT EXISTS idx_debts_user_id ON debts(user_id);
+	CREATE INDEX IF NOT EXISTS idx_incomes_user_id ON incomes(user_id);
+	CREATE INDEX IF NOT EXISTS idx_payments_user_id ON payments(user_id);
+	CREATE INDEX IF NOT EXISTS idx_payments_receipt ON payments(receipt_filename);
+	`)
+	return err
+}
+
+// migrateUserID añade la columna user_id a bases creadas con la primera versión.
 func migrateUserID(db *sql.DB) error {
-	// Verificar si la columna user_id existe en debts
 	var count int
 	err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('debts') WHERE name='user_id'").Scan(&count)
 	if err != nil {
 		return err
 	}
-
-	if count == 0 {
-		// Añadir columna user_id a tablas existentes
-		migrations := []string{
-			"ALTER TABLE debts ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
-			"ALTER TABLE incomes ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
-			"ALTER TABLE payments ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
-		}
-		for _, m := range migrations {
-			_, err := db.Exec(m)
-			if err != nil {
-				log.Printf("Migration step skipped (may already exist): %v", err)
-			}
-		}
+	if count > 0 {
+		return nil
 	}
 
+	migrations := []string{
+		"ALTER TABLE debts ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE incomes ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE payments ADD COLUMN user_id INTEGER NOT NULL DEFAULT 0",
+	}
+	for _, m := range migrations {
+		if _, err := db.Exec(m); err != nil {
+			log.Printf("Migration step skipped (may already exist): %v", err)
+		}
+	}
 	return nil
 }

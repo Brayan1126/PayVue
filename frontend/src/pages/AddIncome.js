@@ -22,7 +22,7 @@ function AddIncome() {
       setFormData({ amount: '', source: '', date: new Date().toISOString().split('T')[0] });
       setTimeout(() => { setToast({ show: false, message: '', type: '' }); navigate('/dashboard'); }, 2000);
     } catch (error) {
-      setToast({ show: true, message: 'Error al guardar el ingreso', type: 'error' });
+      setToast({ show: true, message: error.response?.data?.message || 'Error al guardar el ingreso', type: 'error' });
       setTimeout(() => setToast({ show: false, message: '', type: '' }), 3000);
     } finally {
       setLoading(false);

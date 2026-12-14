@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend } from 'chart.js';
 import { Line, Bar } from 'react-chartjs-2';
 import Sidebar from '../components/Sidebar';
 import ProfilePanel from '../components/ProfilePanel';
 import { api } from '../config/api';
+import { MONTH_LABELS, monthlySummary, daysUntilPayment, remainingInstallments, paymentsByMonth, parseLocalDate } from '../utils/finance';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend);
 
@@ -36,20 +38,24 @@ function Dashboard() {
     return () => clearInterval(interval);
   }, [fetchData]);
 
-  const totalIncomes = incomes.reduce((sum, i) => sum + (i.amount || 0), 0);
-  const totalExpenses = debts.reduce((sum, d) => sum + (d.installment_amount || 0), 0);
-  const totalPaid = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
-  const savings = totalIncomes - totalExpenses;
+  const { monthlyIncome: totalIncomes, monthlyInstallments: totalExpenses, savings } = monthlySummary(incomes, debts);
 
   const filteredDebts = debts.filter(debt => 
     debt.name?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const sortedIncomes = [...incomes].sort((a, b) => new Date(a.date) - new Date(b.date));
+  // Próximas a vencer: solo deudas pendientes, de la más cercana a la más lejana.
+  const upcomingDebts = filteredDebts
+    .filter(debt => !debt.paid)
+    .map(debt => ({ ...debt, daysLeft: daysUntilPayment(debt.payment_day) }))
+    .sort((a, b) => a.daysLeft - b.daysLeft)
+    .slice(0, 6);
+
+  const sortedIncomes = [...incomes].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   const lineChartData = {
     labels: sortedIncomes.length > 0 
       ? sortedIncomes.map(i => {
-          const date = new Date(i.date);
+          const date = parseLocalDate(i.date);
           return `${date.getDate()}/${date.getMonth() + 1}`;
         })
       : [],
@@ -64,17 +70,12 @@ function Dashboard() {
     }]
   };
 
-  const expensesByMonth = new Array(12).fill(0);
-  debts.forEach(debt => {
-    const month = new Date().getMonth();
-    expensesByMonth[month] += debt.installment_amount || 0;
-  });
-  
+  // Gastos reales: lo abonado a deudas en cada mes del año actual.
   const barChartData = {
-    labels: ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'],
+    labels: MONTH_LABELS,
     datasets: [{
-      label: 'Gastos',
-      data: expensesByMonth,
+      label: 'Pagos',
+      data: paymentsByMonth(payments),
       backgroundColor: '#1a1a1a',
     }]
   };
@@ -83,15 +84,6 @@ function Dashboard() {
     responsive: true,
     plugins: { legend: { display: false } },
     scales: { y: { beginAtZero: true } }
-  };
-
-  const calculateDaysUntilPayment = (paymentDay) => {
-    const today = new Date();
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
-    const paymentDate = new Date(currentYear, currentMonth, paymentDay);
-    if (paymentDate < today) paymentDate.setMonth(currentMonth + 1);
-    return Math.ceil((paymentDate - today) / (1000 * 60 * 60 * 24));
   };
 
   const hasData = incomes.length > 0 || debts.length > 0;
@@ -145,7 +137,7 @@ function Dashboard() {
             </div>
           </div>
           <div className="stat-card">
-            <div className="label">Gastos Mensuales</div>
+            <div className="label">Cuotas del mes</div>
             <div className="value">${totalExpenses.toLocaleString('es-CO', { minimumFractionDigits: 0 })}</div>
           </div>
         </div>
@@ -163,7 +155,10 @@ function Dashboard() {
           <>
             <div className="charts-grid">
               <div className="chart-card">
-                <h3>Historial de Ingresos</h3>
+                <div className="card-header">
+                  <h3>Historial de Ingresos</h3>
+                  <Link to="/history?tab=incomes" className="card-link">Ver historial de ingresos →</Link>
+                </div>
                 {incomes.length > 0 ? (
                   <Line data={lineChartData} options={chartOptions} />
                 ) : (
@@ -171,13 +166,16 @@ function Dashboard() {
                 )}
               </div>
               <div className="chart-card">
-                <h3>Deudas Restantes</h3>
+                <div className="card-header">
+                  <h3>Deudas Restantes</h3>
+                  <Link to="/history?tab=debts" className="card-link">Ver deudas →</Link>
+                </div>
                 <div className="debts-list">
                   {filteredDebts.length > 0 ? filteredDebts.map((debt) => (
                     <div key={debt.id} className="debt-item">
                       <span className="name">{debt.name}</span>
                       <span className="installments">
-                        {debt.remaining_amount ? Math.ceil(debt.remaining_amount / debt.installment_amount) : '-'} cuotas
+                        {debt.paid ? 'Pagada' : `${remainingInstallments(debt)} cuotas`}
                       </span>
                     </div>
                   )) : (
@@ -202,11 +200,11 @@ function Dashboard() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredDebts.slice(0, 6).map((debt) => (
+                      {upcomingDebts.map((debt) => (
                         <tr key={debt.id}>
                           <td>{debt.name}</td>
                           <td>${debt.installment_amount?.toLocaleString('es-CO')}</td>
-                          <td>{calculateDaysUntilPayment(debt.payment_day)} Días</td>
+                          <td>{debt.daysLeft === 0 ? 'Hoy' : `${debt.daysLeft} días`}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -216,11 +214,14 @@ function Dashboard() {
                 )}
               </div>
               <div className="chart-card">
-                <h3>Gastos por Mes</h3>
-                {debts.length > 0 ? (
+                <div className="card-header">
+                  <h3>Pagos por Mes</h3>
+                  <Link to="/history?tab=payments" className="card-link">Ver pagos →</Link>
+                </div>
+                {payments.length > 0 ? (
                   <Bar data={barChartData} options={chartOptions} />
                 ) : (
-                  <p style={{ color: '#888', textAlign: 'center', padding: '40px' }}>No hay gastos registrados</p>
+                  <p style={{ color: '#888', textAlign: 'center', padding: '40px' }}>No hay pagos registrados</p>
                 )}
               </div>
             </div>

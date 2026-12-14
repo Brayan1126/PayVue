@@ -1,79 +1,72 @@
+// Package config lee la configuración desde variables de entorno o un archivo .env.
 package config
 
 import (
 	"log"
 	"os"
-	"path/filepath"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/joho/godotenv"
 )
 
+// DevJWTSecret solo se usa si no se define JWT_SECRET. No debe usarse en producción.
+const DevJWTSecret = "payvue-dev-secret-change-me"
+
+// Config agrupa todos los parámetros del servidor.
 type Config struct {
-	Port               string
-	DatabasePath       string
-	Environment        string
-	LogLevel           string
-	CORSAllowedOrigins string
-	ServerTimeout      int
+	Port           string
+	DatabasePath   string
+	UploadDir      string
+	Environment    string
+	JWTSecret      string
+	TokenTTL       time.Duration
+	AllowedOrigins []string
 }
 
-func init() {
-	envPath := findEnvFile()
-
-	err := godotenv.Load(envPath)
-	if err != nil {
-		log.Printf("Warning: Could not load .env file from %s: %v. Using system environment variables or defaults.", envPath, err)
-	} else {
-		absPath, _ := filepath.Abs(envPath)
-		log.Printf("Loaded configuration from: %s", absPath)
-	}
-}
-
-func findEnvFile() string {
-	possiblePaths := []string{
-		".env",
-		"../.env",
-		"../../.env",
-		"../../../.env",
+// Load carga .env (si existe) y devuelve la configuración con valores por defecto.
+func Load() Config {
+	if err := godotenv.Load(); err == nil {
+		log.Println("Loaded configuration from .env")
 	}
 
-	for _, path := range possiblePaths {
-		if _, err := os.Stat(path); err == nil {
-			return path
-		}
+	cfg := Config{
+		Port:           getEnv("PORT", "8080"),
+		DatabasePath:   getEnv("DATABASE_PATH", "./data/payvue.db"),
+		UploadDir:      getEnv("UPLOAD_DIR", "./uploads"),
+		Environment:    getEnv("ENVIRONMENT", "development"),
+		JWTSecret:      getEnv("JWT_SECRET", DevJWTSecret),
+		TokenTTL:       time.Duration(getEnvInt("TOKEN_TTL_HOURS", 24)) * time.Hour,
+		AllowedOrigins: splitList(getEnv("CORS_ALLOWED_ORIGINS", "http://localhost:3000")),
 	}
 
-	return ".env"
-}
-
-func Get() Config {
-	port := getEnv("PORT", "8080")
-	databasePath := getEnv("DATABASE_PATH", "./data/payvue.db")
-	environment := getEnv("ENVIRONMENT", "development")
-	logLevel := getEnv("LOG_LEVEL", "info")
-	corsOrigins := getEnv("CORS_ALLOWED_ORIGINS", "*")
-
-	timeoutStr := getEnv("SERVER_TIMEOUT", "60")
-	timeout, err := strconv.Atoi(timeoutStr)
-	if err != nil {
-		timeout = 60
+	if cfg.JWTSecret == DevJWTSecret {
+		log.Println("WARNING: JWT_SECRET no está definido; se usa un secreto de desarrollo.")
 	}
-
-	return Config{
-		Port:               port,
-		DatabasePath:       databasePath,
-		Environment:        environment,
-		LogLevel:           logLevel,
-		CORSAllowedOrigins: corsOrigins,
-		ServerTimeout:      timeout,
-	}
+	return cfg
 }
 
 func getEnv(key, defaultValue string) string {
-	value := os.Getenv(key)
-	if value == "" {
-		return defaultValue
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
 	}
-	return value
+	return defaultValue
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	if n, err := strconv.Atoi(os.Getenv(key)); err == nil && n > 0 {
+		return n
+	}
+	return defaultValue
+}
+
+func splitList(value string) []string {
+	var out []string
+	for _, part := range strings.Split(value, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

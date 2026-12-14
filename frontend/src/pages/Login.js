@@ -18,10 +18,11 @@ function Login() {
     try {
       const response = await api.post('/auth/login', { email, password });
       
-      // Guardar datos del usuario incluyendo user_id
+      // Guardar la sesión: el token autentica las siguientes peticiones
       setUserData({
         user_id: response.data.user_id,
-        email: response.data.email || email
+        email: response.data.email || email,
+        token: response.data.token
       });
       
       navigate('/dashboard');

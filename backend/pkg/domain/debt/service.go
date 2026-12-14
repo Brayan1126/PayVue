@@ -2,41 +2,38 @@ package debt
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/payvue/payvue-backend/pkg/domain/common"
 )
 
-var (
-	ErrDebtNotFound    = errors.New("debt not found")
-	ErrInvalidDebtData = errors.New("invalid debt data")
-	ErrDatabaseError   = errors.New("database error")
-)
-
+// Service define los casos de uso de deudas. Todas las operaciones reciben
+// el userID autenticado y solo actúan sobre sus propios registros.
 type Service interface {
 	CreateDebt(ctx context.Context, request CreateDebtRequest) (*Debt, error)
-	GetAllDebts(ctx context.Context) ([]Debt, error)
 	GetDebtsByUserID(ctx context.Context, userID int) ([]Debt, error)
-	GetDebtByID(ctx context.Context, id int) (*Debt, error)
-	UpdateDebt(ctx context.Context, id int, request UpdateDebtRequest) (*Debt, error)
-	DeleteDebt(ctx context.Context, id int) error
+	GetDebt(ctx context.Context, userID, id int) (*Debt, error)
+	UpdateDebt(ctx context.Context, userID, id int, request UpdateDebtRequest) (*Debt, error)
+	DeleteDebt(ctx context.Context, userID, id int) error
 }
 
 type service struct {
-	*Container
+	repo Repository
+	now  func() time.Time
 }
 
-func New(container *Container) Service {
-	return &service{
-		Container: container,
-	}
+// New crea el servicio de deudas con su repositorio (inyección de dependencias).
+func New(repo Repository) Service {
+	return &service{repo: repo, now: time.Now}
 }
 
 func (s *service) CreateDebt(ctx context.Context, request CreateDebtRequest) (*Debt, error) {
-	dueDate, err := time.Parse("2006-01-02", request.DueDate)
+	dueDate, err := common.ParseDate(request.DueDate)
 	if err != nil {
 		return nil, ErrInvalidDebtData
 	}
 
+	now := s.now()
 	debt := &Debt{
 		UserID:            request.UserID,
 		Name:              request.Name,
@@ -47,86 +44,65 @@ func (s *service) CreateDebt(ctx context.Context, request CreateDebtRequest) (*D
 		NumInstallments:   request.NumInstallments,
 		InstallmentAmount: request.InstallmentAmount,
 		PaymentDay:        request.PaymentDay,
-		Paid:              false,
-		CreatedAt:         time.Now(),
-		UpdatedAt:         time.Now(),
+		Paid:              request.RemainingAmount == 0,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
-
-	createdDebt, err := s.Repository.CreateDebt(ctx, debt)
-	if err != nil {
+	if err := debt.Validate(); err != nil {
 		return nil, err
 	}
 
-	return createdDebt, nil
-}
-
-func (s *service) GetAllDebts(ctx context.Context) ([]Debt, error) {
-	debts, err := s.Repository.GetAllDebts(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	return debts, nil
+	return s.repo.CreateDebt(ctx, debt)
 }
 
 func (s *service) GetDebtsByUserID(ctx context.Context, userID int) ([]Debt, error) {
-	debts, err := s.Repository.GetDebtsByUserID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	return debts, nil
+	return s.repo.GetDebtsByUserID(ctx, userID)
 }
 
-func (s *service) GetDebtByID(ctx context.Context, id int) (*Debt, error) {
-	debt, err := s.Repository.GetDebtByID(ctx, id)
+// GetDebt devuelve la deuda solo si pertenece al usuario. Si es de otro
+// usuario responde "no encontrada" para no revelar que existe.
+func (s *service) GetDebt(ctx context.Context, userID, id int) (*Debt, error) {
+	debt, err := s.repo.GetDebtByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-
+	if !common.IsOwnedBy(debt, userID) {
+		return nil, ErrDebtNotFound
+	}
 	return debt, nil
 }
 
-func (s *service) UpdateDebt(ctx context.Context, id int, request UpdateDebtRequest) (*Debt, error) {
-	existingDebt, err := s.Repository.GetDebtByID(ctx, id)
+func (s *service) UpdateDebt(ctx context.Context, userID, id int, request UpdateDebtRequest) (*Debt, error) {
+	debt, err := s.GetDebt(ctx, userID, id)
 	if err != nil {
 		return nil, err
 	}
 
-	dueDate, err := time.Parse("2006-01-02", request.DueDate)
+	dueDate, err := common.ParseDate(request.DueDate)
 	if err != nil {
 		return nil, ErrInvalidDebtData
 	}
 
-	existingDebt.Name = request.Name
-	existingDebt.TotalAmount = request.TotalAmount
-	existingDebt.RemainingAmount = request.RemainingAmount
-	existingDebt.DueDate = dueDate
-	existingDebt.InterestRate = request.InterestRate
-	existingDebt.NumInstallments = request.NumInstallments
-	existingDebt.InstallmentAmount = request.InstallmentAmount
-	existingDebt.PaymentDay = request.PaymentDay
-	existingDebt.Paid = request.Paid
-	existingDebt.UpdatedAt = time.Now()
-
-	updatedDebt, err := s.Repository.UpdateDebt(ctx, existingDebt)
-	if err != nil {
+	debt.Name = request.Name
+	debt.TotalAmount = request.TotalAmount
+	debt.RemainingAmount = request.RemainingAmount
+	debt.DueDate = dueDate
+	debt.InterestRate = request.InterestRate
+	debt.NumInstallments = request.NumInstallments
+	debt.InstallmentAmount = request.InstallmentAmount
+	debt.PaymentDay = request.PaymentDay
+	debt.Paid = request.Paid || request.RemainingAmount == 0
+	debt.UpdatedAt = s.now()
+	if err := debt.Validate(); err != nil {
 		return nil, err
 	}
 
-	return updatedDebt, nil
+	return s.repo.UpdateDebt(ctx, debt)
 }
 
-func (s *service) DeleteDebt(ctx context.Context, id int) error {
-	_, err := s.Repository.GetDebtByID(ctx, id)
-	if err != nil {
+func (s *service) DeleteDebt(ctx context.Context, userID, id int) error {
+	if _, err := s.GetDebt(ctx, userID, id); err != nil {
 		return err
 	}
-
-	err = s.Repository.DeleteDebt(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return s.repo.DeleteDebt(ctx, id)
 }
